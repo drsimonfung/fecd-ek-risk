@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FECD EK Risk After Cataract Surgery</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, system-ui, Segoe UI, Roboto, Arial, sans-serif; margin: 16px; line-height: 1.25; }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    .sub { font-size: 13px; opacity: 0.75; margin: 0 0 14px; }
+    .card { border: 1px solid rgba(127,127,127,0.35); border-radius: 14px; padding: 14px; margin: 12px 0; }
+    label { display:block; font-weight: 650; margin: 10px 0 6px; }
+    select, input, button {
+      width: 100%; font-size: 16px; padding: 10px;
+      border-radius: 12px; border: 1px solid rgba(127,127,127,0.35);
+      background: transparent;
+    }
+    button { cursor: pointer; }
+    .row { display:grid; grid-template-columns: 1fr; gap: 10px; }
+    .big { font-size: 22px; font-weight: 800; margin: 0 0 6px; }
+    .mono { font-variant-numeric: tabular-nums; }
+    .chips { margin-top: 8px; display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { border: 1px solid rgba(127,127,127,0.35); border-radius: 999px; padding: 6px 10px; font-size: 12px; opacity: .85; }
+    .note { font-size: 12px; opacity: 0.75; }
+  </style>
+</head>
+<body>
+  <h1>FECD: EK risk after uncomplicated cataract surgery</h1>
+  <p class="sub">Implements published point score (0–8) and 1y/2y risk table. Source: Arnalich-Montiel et al., 2021.  [oai_citation:1‡2021 risk calc EK Fuchs.pdf](sediment://file_00000000011071fdaaa64413679727c9)</p>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Tomographic features present (0–3)</label>
+        <select id="features">
+          <option value="0">0 features</option>
+          <option value="1">1 feature</option>
+          <option value="2">2 features</option>
+          <option value="3">3 features</option>
+        </select>
+        <div class="chips">
+          <span class="chip">Loss of parallel isopachs</span>
+          <span class="chip">Thinnest point displacement</span>
+          <span class="chip">Posterior focal depression</span>
+        </div>
+      </div>
+
+      <div>
+        <label>pCCT at pupillary center (µm)</label>
+        <input id="pcct" type="number" inputmode="numeric" placeholder="e.g., 610" min="350" max="1000" />
+        <div class="note">Cutpoints: &lt;553, 553–575, 576–609, 610–651, ≥652 µm.</div>
+      </div>
+
+      <button id="calc">Calculate</button>
+    </div>
+  </div>
+
+  <div class="card" id="out">
+    <div class="note">Enter values and tap Calculate.</div>
+  </div>
+
+<script>
+  // Points (Table 5):
+  // Features: 0->0, 1->4, 2->5, 3->5
+  function featurePoints(n) {
+    if (n === 0) return 0;
+    if (n === 1) return 4;
+    if (n === 2) return 5;
+    if (n === 3) return 5;
+    return null;
+  }
+
+  // pCCT points (Table 5):
+  // <553 ->0 ; 553–575 ->1 ; 576–609 ->1 ; 610–651 ->2 ; ≥652 ->3
+  function pcctPoints(pcct) {
+    if (pcct == null || Number.isNaN(pcct)) return null;
+    if (pcct < 553) return 0;
+    if (pcct >= 553 && pcct <= 575) return 1;
+    if (pcct >= 576 && pcct <= 609) return 1;
+    if (pcct >= 610 && pcct <= 651) return 2;
+    if (pcct >= 652) return 3;
+    return null;
+  }
+
+  // Risk table (Table 5):
+  const risk = {
+    0: {y1: 0.8,  y2: 0.8},
+    1: {y1: 1.6,  y2: 1.7},
+    2: {y1: 3.4,  y2: 3.6},
+    3: {y1: 7.0,  y2: 7.5},
+    4: {y1: 14.2, y2: 15.3},
+    5: {y1: 27.8, y2: 29.6},
+    6: {y1: 49.8, y2: 52.5},
+    7: {y1: 76.8, y2: 79.3},
+    8: {y1: 95.5, y2: 96.5}
+  };
+
+  function bucket(score) {
+    if (score <= 3) return "Very low";
+    if (score === 4) return "Low";
+    if (score === 5) return "Moderate";
+    if (score === 6) return "High";
+    if (score === 7) return "Very high";
+    return "Near-certain";
+  }
+
+  document.getElementById("calc").addEventListener("click", () => {
+    const f = parseInt(document.getElementById("features").value, 10);
+    const pcct = parseFloat(document.getElementById("pcct").value);
+
+    const fp = featurePoints(f);
+    const cp = pcctPoints(pcct);
+
+    const out = document.getElementById("out");
+
+    if (fp == null || cp == null) {
+      out.innerHTML = `<div class="note">Please enter a valid pCCT (µm) and select features (0–3).</div>`;
+      return;
+    }
+
+    const score = fp + cp;
+    const r = risk[score];
+
+    out.innerHTML = `
+      <div class="big mono">Score: ${score}/8</div>
+      <div class="mono"><strong>1-year EK risk:</strong> ${r.y1}%</div>
+      <div class="mono"><strong>2-year EK risk:</strong> ${r.y2}%</div>
+      <div class="note" style="margin-top:10px;">
+        Points: features ${fp} + pCCT ${cp} → ${bucket(score)} risk band.
+      </div>
+    `;
+  });
+</script>
+</body>
+</html>
